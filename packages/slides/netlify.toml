@@ -5,7 +5,11 @@ command = "pnpm build"
 # as a pathspec silently resolved to a nonexistent nested path, so this
 # command found "no diff" unconditionally and every automatic deploy was
 # skipped regardless of what changed. "." means the package's own directory.
-ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
+# Netlify sets CACHED_COMMIT_REF = COMMIT_REF (or leaves it empty) when the
+# build cache is gone, which made a bare `git diff --quiet` report "no change"
+# and cancel the deploy. Only skip when there's a real previous commit to diff
+# against; a non-zero exit means "build".
+ignore = "[ -n \"$CACHED_COMMIT_REF\" ] && [ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
 
 [build.environment]
 NODE_VERSION = "22"
