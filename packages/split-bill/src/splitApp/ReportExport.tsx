@@ -17,6 +17,7 @@ import {
   items,
   people,
   setShareId,
+  settledTransfers,
   settlementAlgorithm,
   shareId,
   useExchangeRates,
@@ -67,6 +68,7 @@ export function ReportExport() {
       useExchangeRates: useExchangeRates.value,
       exchangeRates: exchangeRates.value,
       groups: groups.value,
+      settledTransfers: settledTransfers.value,
     });
     let url: string;
     let expires = true;

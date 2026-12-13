@@ -1,7 +1,11 @@
 import type { CurrencyLedger } from "./split.types.ts";
 import {
   calculatedLedgers,
+  findSettledMark,
   hasMultipleCurrencies,
+  isTransferSettled,
+  setTransferSettled,
+  settledTransfers,
   useExchangeRates,
 } from "../state/billState";
 import { getCurrencySymbol } from "../utils/currency.utils.ts";
@@ -18,6 +22,10 @@ function LedgerView({
   showCurrencyHeading: boolean;
 }) {
   const { currency, settlement } = ledger;
+  const marks = settledTransfers.value;
+  const settledCount = settlement.transfers.filter((t) =>
+    isTransferSettled(t, marks),
+  ).length;
 
   return (
     <div class={styles.ledger}>
@@ -34,18 +42,47 @@ function LedgerView({
             <p class={styles.transferCount}>
               {settlement.totalTransactions} transaction
               {settlement.totalTransactions !== 1 ? "s" : ""} needed
+              {settledCount > 0 && ` · ${settledCount} settled`}
             </p>
-            {settlement.transfers.map((transfer, index) => (
-              <div key={index} class={styles.transferItem}>
-                <span class={styles.from}>{transfer.fromPersonName}</span>
-                <span class={styles.arrow}>→</span>
-                <span class={styles.to}>{transfer.toPersonName}</span>
-                <span class={styles.amount}>
-                  {getCurrencySymbol(transfer.currency)}
-                  {transfer.amount.toFixed(2)}
-                </span>
-              </div>
-            ))}
+            {settlement.transfers.map((transfer) => {
+              const settled = isTransferSettled(transfer, marks);
+              const staleMark = settled
+                ? undefined
+                : findSettledMark(transfer, marks);
+              const symbol = getCurrencySymbol(transfer.currency);
+              return (
+                <label
+                  key={`${transfer.fromPersonId}->${transfer.toPersonId}`}
+                  class={`${styles.transferItem} ${settled ? styles.transferSettled : ""}`}
+                >
+                  <input
+                    type="checkbox"
+                    class={styles.settledCheckbox}
+                    checked={settled}
+                    onChange={(e) =>
+                      setTransferSettled(transfer, e.currentTarget.checked)
+                    }
+                    aria-label={`${transfer.fromPersonName} paid ${transfer.toPersonName}`}
+                  />
+                  <span class={styles.from}>{transfer.fromPersonName}</span>
+                  <span class={styles.arrow}>→</span>
+                  <span class={styles.to}>{transfer.toPersonName}</span>
+                  <span class={styles.amount}>
+                    {symbol}
+                    {transfer.amount.toFixed(2)}
+                  </span>
+                  {staleMark && (
+                    <span class={styles.staleNote}>
+                      Marked paid at {symbol}
+                      {staleMark.amount.toFixed(2)} — amount changed since
+                    </span>
+                  )}
+                </label>
+              );
+            })}
+            {settledCount === settlement.transfers.length && (
+              <p class={styles.settledMessage}>All payments settled!</p>
+            )}
           </div>
         ) : settlement.isBalanced ? (
           <p class={styles.settledMessage}>

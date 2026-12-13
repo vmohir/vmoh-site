@@ -48,8 +48,8 @@ test("grouping two members collapses their settlement into one transfer", async 
 
   // Form a group of Bob + Carol via the People section "Group" button.
   await peopleSection.getByRole("button", { name: "Group people" }).click();
-  await page.getByRole("checkbox", { name: "Bob" }).check();
-  await page.getByRole("checkbox", { name: "Carol" }).check();
+  await peopleSection.getByRole("checkbox", { name: "Bob" }).check();
+  await peopleSection.getByRole("checkbox", { name: "Carol" }).check();
   await page.getByRole("button", { name: "Create" }).click();
 
   // Now settlement should collapse to a single transfer from "Bob & Carol".

@@ -10,6 +10,8 @@ import type {
   CurrencyLedger,
   Group,
   SplitMode,
+  SettledTransfer,
+  Transfer,
 } from "../splitApp/split.types.ts";
 import {
   calculatePersonTotalsByCurrency,
@@ -69,6 +71,8 @@ interface SerializedState {
   // Optional for backwards compatibility with state saved before groups
   // existed.
   groups?: Group[];
+  // Transfers marked as paid. Optional for backwards compatibility.
+  settledTransfers?: SettledTransfer[];
   // Legacy: pre-split flag. Read on load and migrated to the two new flags.
   isAdvancedMode?: boolean;
 }
@@ -158,6 +162,9 @@ export const exchangeRates = signal<Record<Currency, number>>({
   ...savedState?.exchangeRates,
 });
 export const groups = signal<Group[]>(savedState?.groups ?? []);
+export const settledTransfers = signal<SettledTransfer[]>(
+  savedState?.settledTransfers ?? [],
+);
 
 // The remote share id for this bill, once it's been shared at least once.
 // Null means the bill has never been shared and nothing is auto-synced.
@@ -206,6 +213,7 @@ effect(() => {
     useExchangeRates: useExchangeRates.value,
     exchangeRates: exchangeRates.value,
     groups: groups.value,
+    settledTransfers: settledTransfers.value,
   };
   if (typeof window === "undefined") return;
   try {
@@ -246,6 +254,7 @@ effect(() => {
     useExchangeRates: useExchangeRates.value,
     exchangeRates: exchangeRates.value,
     groups: groups.value,
+    settledTransfers: settledTransfers.value,
   });
   if (typeof window === "undefined" || !shareId.value) return;
   pendingSyncPayload = payload;
@@ -289,6 +298,53 @@ export const calculatedLedgers = computed<CurrencyLedger[]>(() => {
     ),
   }));
 });
+
+// Settlement tracking. A mark matches a computed transfer when the parties and
+// currency match and the amount is unchanged (to the cent) — if the bill is
+// edited so the transfer's amount moves, it shows as unpaid again.
+function sameTransfer(a: SettledTransfer, b: Transfer): boolean {
+  return (
+    a.fromPersonId === b.fromPersonId &&
+    a.toPersonId === b.toPersonId &&
+    a.currency === b.currency
+  );
+}
+
+function sameAmount(a: number, b: number): boolean {
+  return Math.round(a * 100) === Math.round(b * 100);
+}
+
+export function findSettledMark(
+  transfer: Transfer,
+  marks: SettledTransfer[] = settledTransfers.value,
+): SettledTransfer | undefined {
+  return marks.find((m) => sameTransfer(m, transfer));
+}
+
+export function isTransferSettled(
+  transfer: Transfer,
+  marks: SettledTransfer[] = settledTransfers.value,
+): boolean {
+  const mark = findSettledMark(transfer, marks);
+  return !!mark && sameAmount(mark.amount, transfer.amount);
+}
+
+export function setTransferSettled(transfer: Transfer, settled: boolean): void {
+  const others = settledTransfers.value.filter(
+    (m) => !sameTransfer(m, transfer),
+  );
+  settledTransfers.value = settled
+    ? [
+        ...others,
+        {
+          fromPersonId: transfer.fromPersonId,
+          toPersonId: transfer.toPersonId,
+          currency: transfer.currency,
+          amount: transfer.amount,
+        },
+      ]
+    : others;
+}
 
 // Person operations
 export function addPerson(name: string): void {
@@ -892,6 +948,7 @@ export function applySharedPayload(payload: SharePayload): void {
       memberIds: g.memberIds.filter((id) => personIds.has(id)),
     }))
     .filter((g) => g.memberIds.length >= 2);
+  settledTransfers.value = payload.settledTransfers ?? [];
 }
 
 // On boot, if the URL carries a #data=... share fragment, decode it and
@@ -983,4 +1040,5 @@ export function resetAll(): void {
   items.value = [];
   adjustments.value = [];
   groups.value = [];
+  settledTransfers.value = [];
 }

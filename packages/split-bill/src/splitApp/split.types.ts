@@ -95,6 +95,17 @@ export interface Transfer {
   currency: Currency;
 }
 
+// A transfer the user has marked as paid. Transfers are recomputed from the
+// bill on every change, so a mark is matched back to a transfer by
+// (from, to, currency). The amount at the time of marking is kept too: if the
+// bill is edited and the transfer's amount changes, the mark no longer applies.
+export interface SettledTransfer {
+  fromPersonId: string;
+  toPersonId: string;
+  currency: Currency;
+  amount: number;
+}
+
 export interface SettlementResult {
   transfers: Transfer[];
   totalTransactions: number;

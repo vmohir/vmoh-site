@@ -7,6 +7,7 @@ import type {
   ItemPayer,
   SplitMode,
   Group,
+  SettledTransfer,
 } from "../splitApp/split.types.ts";
 
 const SHARE_VERSION = 1;
@@ -47,6 +48,9 @@ export interface SharePayload {
   // Optional for backwards compatibility with links created before groups
   // existed.
   groups?: Group[];
+  // Transfers marked as paid. Optional for backwards compatibility with links
+  // created before settlement tracking existed.
+  settledTransfers?: SettledTransfer[];
 }
 
 export function itemsToSerialized(items: Item[]): SerializedItem[] {
@@ -143,6 +147,7 @@ export function buildSharePayload(input: {
   useExchangeRates: boolean;
   exchangeRates: Record<Currency, number>;
   groups: Group[];
+  settledTransfers: SettledTransfer[];
 }): SharePayload {
   return {
     v: SHARE_VERSION,
@@ -156,6 +161,7 @@ export function buildSharePayload(input: {
     useExchangeRates: input.useExchangeRates,
     exchangeRates: input.exchangeRates,
     groups: input.groups,
+    settledTransfers: input.settledTransfers,
   };
 }
 

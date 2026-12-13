@@ -102,6 +102,12 @@ remains a future improvement.
 - `Adjustment { id, label, value, isPercent, type: "tip" | "tax" | "discount" }`
 - `PersonTotal` is the per-person rollup; `Transfer` + `SettlementResult` are
   settlement output.
+- `SettledTransfer { fromPersonId, toPersonId, currency, amount }` — a transfer
+  the user ticked as paid (`settledTransfers` signal). Transfers are recomputed
+  on every edit, so marks are matched back by (from, to, currency) and only
+  count while the amount is unchanged to the cent; otherwise the row shows
+  unticked with an "amount changed" note. Persisted to localStorage and the
+  share payload (optional field) like the rest of the bill.
 
 ### Folder layout
 
